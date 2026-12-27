@@ -1,0 +1,27 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, Win32]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build/${{ matrix.arch }} -A ${{ matrix.arch }} -DNATIVE_BUILD_EXAMPLES=ON
+
+      - name: Build
+        run: cmake --build build/${{ matrix.arch }} --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build/${{ matrix.arch }} -C Release --output-on-failure
