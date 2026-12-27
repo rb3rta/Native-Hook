@@ -340,7 +340,7 @@ cmake --build build/x64 --config Release
 ctest --test-dir build/x64 -C Release --output-on-failure
 ```
 
-Use `-A Win32` for x86. On Windows systems with CET shadow stacks enabled, the synthetic relocation test is skipped because dynamically emitted test code cannot safely exercise that path under CET; the supported hook paths remain covered.
+Use `-A Win32` for x86.
 
 To compare the instruction decoder with `dumpbin`:
 
