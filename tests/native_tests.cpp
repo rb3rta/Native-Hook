@@ -114,9 +114,6 @@ void test_decoder() {
 }
 
 void test_relocation() {
-    if (shadow_stack_on())
-        return void(std::printf("  skipped: synthetic relocation is incompatible with CET shadow stacks\\n"));
-
     // Plain: mov eax, 5 / ret
     check_round_trip(emit({0xB8, 5, 0, 0, 0, 0xC3}), 0, 5);
     // Shorter than the patch, padded with int3: xor eax, eax / ret
