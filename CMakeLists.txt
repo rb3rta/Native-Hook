@@ -3,7 +3,9 @@ project(native VERSION 0.1.0 LANGUAGES CXX)
 
 add_library(native STATIC src/decoder.cpp src/hook.cpp src/diagnostics.cpp)
 add_library(NativeHook::native ALIAS native)
-target_include_directories(native PUBLIC include)
+target_include_directories(native PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>)
 target_compile_features(native PUBLIC cxx_std_23)
 
 option(NATIVE_BUILD_EXAMPLES "Build the Native Hook examples" OFF)
