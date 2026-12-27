@@ -1498,20 +1498,20 @@ Status LoadWatch::status() const {
 
 namespace {
 
-struct Pattern {
+struct ScanPattern {
     std::vector<u8> bytes;  // 0 where the mask is 0
     std::vector<u8> mask;   // 0xFF for a fixed byte, 0 for a wildcard
 };
 
 // Empty if the text is malformed or has no fixed byte.
-Pattern parse_pattern(std::string_view text) {
+ScanPattern parse_pattern(std::string_view text) {
     auto digit = [](char c) {
         if (c >= '0' && c <= '9') return c - '0';
         if (c >= 'a' && c <= 'f') return c - 'a' + 10;
         if (c >= 'A' && c <= 'F') return c - 'A' + 10;
         return -1;
     };
-    Pattern pattern;
+    ScanPattern pattern;
     for (std::size_t at = text.find_first_not_of(' '); at < text.size(); at = text.find_first_not_of(' ', at)) {
         const std::string_view token = text.substr(at, text.find(' ', at) - at);
         at += token.size();
@@ -1529,14 +1529,14 @@ Pattern parse_pattern(std::string_view text) {
     return pattern;
 }
 
-bool matches(const u8* p, const Pattern& pattern) {
+bool matches(const u8* p, const ScanPattern& pattern) {
     for (std::size_t i = 0; i < pattern.bytes.size(); ++i)
         if ((p[i] & pattern.mask[i]) != pattern.bytes[i]) return false;
     return true;
 }
 
 // First match that lies entirely inside [at, end), or null.
-const u8* scan(const u8* at, const u8* end, const Pattern& pattern) {
+const u8* scan(const u8* at, const u8* end, const ScanPattern& pattern) {
     const auto size = static_cast<std::ptrdiff_t>(pattern.bytes.size());
     if (end - at < size) return nullptr;
     const u8* const last = end - size;
@@ -1682,7 +1682,7 @@ std::expected<void*, Error> find_pattern(void* module, std::string_view text) {
 
 std::expected<PatternInfo, Error> validate_pattern(std::string_view text, std::size_t minimum_fixed_bytes) {
     using namespace detail;
-    const Pattern parsed = parse_pattern(text);
+    const ScanPattern parsed = parse_pattern(text);
     if (parsed.bytes.empty()) return fail(Error::InvalidArgument);
 
     const std::size_t fixed = std::ranges::count(parsed.mask, static_cast<u8>(0xFF));
