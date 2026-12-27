@@ -1697,6 +1697,17 @@ std::expected<void*, Error> find_pattern_checked(void* module, std::string_view 
     return find_pattern(module, text);
 }
 
+std::expected<Pattern, Error> Pattern::compile(std::string_view text,
+                                               std::size_t minimum_fixed_bytes) {
+    auto valid = validate_pattern(text, minimum_fixed_bytes);
+    if (!valid) return std::unexpected(valid.error());
+    return Pattern(std::string(text), *valid);
+}
+
+std::expected<void*, Error> Pattern::scan(void* module) const {
+    return find_pattern_checked(module, text_, info_.fixed_byte_count);
+}
+
 std::vector<std::expected<void*, Error>> find_patterns(void* module, std::span<const std::string_view> patterns) {
     using namespace detail;
     std::vector<std::expected<void*, Error>> results(patterns.size(), fail(Error::InvalidArgument));
