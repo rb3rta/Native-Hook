@@ -1587,7 +1587,7 @@ std::vector<std::span<const u8>> code_ranges(const IMAGE_NT_HEADERS* nt, const v
 }
 
 struct Search {
-    Pattern pattern;
+    ScanPattern pattern;
     std::expected<void*, Error> result = fail(Error::PatternNotFound);
     std::size_t key_at = 0;       // offset of the byte pair it is looked up by
     Search* same_key = nullptr;
