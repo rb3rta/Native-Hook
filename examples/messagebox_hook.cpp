@@ -15,7 +15,7 @@ int wmain() {
     auto prepared = native::prepare(&MessageBoxW, hooked_message_box);
     if (!prepared) {
         std::fprintf(stderr, "prepare failed: %s\n",
-                     native::to_string(prepared.error()).c_str());
+                     native::to_string(prepared.error()));
         return 1;
     }
 
