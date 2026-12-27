@@ -109,6 +109,24 @@ native::uninstall_crash_handler();
 
 Both features are optional and remain inactive until explicitly enabled.
 
+## Public API map
+
+| Need | Recommended API | Behavior |
+|---|---|---|
+| Inline detour | `make_inline_hook` | Creates and enables a typed trampoline hook |
+| Safe staged setup | `prepare` | Creates a disabled hook so `original` is ready before activation |
+| Mid-function callback | `prepare_mid` | Exposes registers and controlled continuation |
+| VTable/IAT interception | `prepare_vtable`, `prepare_object`, `prepare_iat` | Swaps function pointers instead of patching code |
+| DLL export interception | `prepare_export` | Resolves an already-loaded export |
+| Reload-aware DLL hook | `LoadHook::install` | Follows a DLL through load, unload, and reload |
+| Group lifecycle | `make_group` | Enables a non-owning group with rollback |
+| Reusable signatures | `Pattern::compile` | Validates once, then scans repeatedly |
+| Diagnostics | `set_log_callback`, `install_crash_handler` | Opt-in callbacks with no default logging |
+
+All hook objects use the same basic lifecycle: prepare or create, check the `std::expected`, store the object,
+then enable it. Destruction removes the hook. `HookGroup` does not own its members, so the individual hooks
+must outlive the group.
+
 ## Recommended API
 
 The original `prepare_*` functions remain available. For new code, the following helpers provide
