@@ -79,6 +79,51 @@ The pattern is the same for every kind of hook: **prepare** it, check for an err
 
 `native::hook()` does `prepare()` and `enable()` in one step, for detours that don't need `original`.
 
+## Logging and crash diagnostics
+
+Logging is opt-in and callback-based, so the library does not allocate or write files behind your back:
+
+```cpp
+#include <native/diagnostics.hpp>
+
+void log(native::LogLevel level, std::string_view message) noexcept {
+    // Forward to your own logger, debugger, or test harness.
+}
+
+native::set_log_callback(log);
+native::log(native::LogLevel::info, "hook installed");
+```
+
+The crash callback reports first-chance Windows exceptions and always returns control to the normal
+exception chain. It is intended for diagnostics, not for swallowing or hiding crashes:
+
+```cpp
+void crash(const native::CrashInfo& info) noexcept {
+    // Capture info.code and info.address in your own crash-reporting system.
+}
+
+native::install_crash_handler(crash);
+// ...
+native::uninstall_crash_handler();
+```
+
+Both features are optional and remain inactive until explicitly enabled.
+
+## Stronger pattern validation
+
+`find_pattern` retains its original behavior. For safer versioned signatures, validate the pattern
+before scanning and require a minimum number of fixed bytes:
+
+```cpp
+auto checked = native::find_pattern_checked(module, "48 8B ?? ?? 89 5C 24", 4);
+if (!checked) {
+    puts(native::to_string(checked.error()));
+}
+```
+
+`validate_pattern` reports the total byte count, fixed-byte count, and wildcard count without touching
+process memory. This helps reject malformed or overly generic signatures early.
+
 ## Hooks by name
 
 ```cpp
@@ -289,6 +334,7 @@ dumpbin /disasm C:\Windows\System32\ntdll.dll | build\x64\Release\decoder_check.
 
 Native Hook is intended for software you own or are authorized to test, including application debugging, QA instrumentation, accessibility experiments, and offline modding. It does not provide process injection, anti-cheat bypass, stealth, or online multiplayer functionality.
 
-## License status
+## License
 
-No license is currently declared for this repository. Review the upstream provenance and add an explicit license before redistributing the library or accepting outside contributions.
+Native Hook is released under the [MIT License](LICENSE). Imported code is documented in [NOTICE.md](NOTICE.md);
+confirm the upstream rights and attribution before redistributing binaries.
