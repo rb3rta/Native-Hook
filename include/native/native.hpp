@@ -30,6 +30,7 @@ enum class Error {
     Unsupported,          // no XSAVE for mid-function hooks, or see prepare_breakpoint
     PatternNotFound,      // no code in the module matches
     PatternAmbiguous,     // more than one place matches, so make the pattern longer
+    PatternTooWeak,      // a checked pattern contains too few fixed bytes
     ModuleNotLoaded,      // no DLL of that name is loaded (yet)
     ExportNotFound,       // the DLL does not export that function
     NoReference,          // the instruction does not refer to a readable address
@@ -55,6 +56,20 @@ std::vector<HookInfo> active_hooks();
 // Finds the only place in a module's code (an HMODULE) that matches a pattern of hex bytes and
 // wildcards, such as "48 8B ?? ?? 89". Search before hooking: hooks change the bytes they patch.
 std::expected<void*, Error> find_pattern(void* module, std::string_view pattern);
+
+struct PatternInfo {
+    std::size_t byte_count;
+    std::size_t fixed_byte_count;
+    std::size_t wildcard_count;
+};
+
+// Validates a pattern without scanning. The minimum fixed-byte count is an opt-in safety check.
+std::expected<PatternInfo, Error> validate_pattern(std::string_view pattern,
+                                                   std::size_t minimum_fixed_bytes = 4);
+
+// Validates first, then scans for a unique match.
+std::expected<void*, Error> find_pattern_checked(void* module, std::string_view pattern,
+                                                std::size_t minimum_fixed_bytes = 4);
 
 // The same for many patterns, in one pass over the code. Returns one result per pattern, in order.
 std::vector<std::expected<void*, Error>> find_patterns(void* module, std::span<const std::string_view> patterns);
