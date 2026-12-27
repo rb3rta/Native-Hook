@@ -440,7 +440,7 @@ public:
         };
         std::apply([&](auto*... hook) { (enable_one(hook), ...); }, hooks_);
         if (failed) {
-            std::apply([](auto*... hook) { (void)(hook->disable(), ...); }, hooks_);
+            std::apply([](auto*... hook) { ((void)hook->disable(), ...); }, hooks_);
             return first_error;
         }
         return {};
