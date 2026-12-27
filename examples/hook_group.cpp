@@ -35,6 +35,9 @@ int wmain() {
     }
 
     MessageBoxW(nullptr, L"HookGroup is active", L"Native Hook", MB_OK);
-    group.disable();
+    if (auto disabled = group.disable(); !disabled) {
+        std::printf("group disable failed: %s\\n", native::to_string(disabled.error()));
+        return 1;
+    }
     return 0;
 }
