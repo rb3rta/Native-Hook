@@ -8,15 +8,15 @@ int main(int argc, char** argv) {
         ? std::string_view(argv[1])
         : std::string_view("48 8B ?? ?? 89 5C 24");
 
-    const auto result = native::validate_pattern(pattern, 4);
-    if (!result) {
-        std::printf("invalid pattern: %s\n", native::to_string(result.error()));
+    const auto compiled = native::Pattern::compile(pattern, 4);
+    if (!compiled) {
+        std::printf("invalid pattern: %s\n", native::to_string(compiled.error()));
         return 1;
     }
 
     std::printf("pattern: %.*s\n"
                 "bytes: %zu, fixed: %zu, wildcards: %zu\n",
                 static_cast<int>(pattern.size()), pattern.data(),
-                result->byte_count, result->fixed_byte_count, result->wildcard_count);
+                compiled->info().byte_count, compiled->info().fixed_byte_count, compiled->info().wildcard_count);
     return 0;
 }
