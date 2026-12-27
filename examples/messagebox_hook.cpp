@@ -6,7 +6,7 @@
 namespace {
 native::Hook<decltype(&MessageBoxW)> message_box;
 
-int WINAPI hooked_message_box(HWND window, LPCWSTR text, LPCWSTR title, UINT type) {
+int WINAPI hooked_message_box(HWND window, LPCWSTR /*text*/, LPCWSTR title, UINT type) {
     return message_box.original(window, L"[Native Hook] " , title, type);
 }
 }
