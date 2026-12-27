@@ -1693,7 +1693,7 @@ std::expected<PatternInfo, Error> validate_pattern(std::string_view text, std::s
 std::expected<void*, Error> find_pattern_checked(void* module, std::string_view text,
                                                 std::size_t minimum_fixed_bytes) {
     auto valid = validate_pattern(text, minimum_fixed_bytes);
-    if (!valid) return fail(valid.error());
+    if (!valid) return std::unexpected(valid.error());
     return find_pattern(module, text);
 }
 
