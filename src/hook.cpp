@@ -1680,6 +1680,23 @@ std::expected<void*, Error> find_pattern(void* module, std::string_view text) {
     return search.result;
 }
 
+std::expected<PatternInfo, Error> validate_pattern(std::string_view text, std::size_t minimum_fixed_bytes) {
+    using namespace detail;
+    const Pattern parsed = parse_pattern(text);
+    if (parsed.bytes.empty()) return fail(Error::InvalidArgument);
+
+    const std::size_t fixed = std::ranges::count(parsed.mask, static_cast<u8>(0xFF));
+    if (fixed < minimum_fixed_bytes) return fail(Error::PatternTooWeak);
+    return PatternInfo{parsed.bytes.size(), fixed, parsed.bytes.size() - fixed};
+}
+
+std::expected<void*, Error> find_pattern_checked(void* module, std::string_view text,
+                                                std::size_t minimum_fixed_bytes) {
+    auto valid = validate_pattern(text, minimum_fixed_bytes);
+    if (!valid) return fail(valid.error());
+    return find_pattern(module, text);
+}
+
 std::vector<std::expected<void*, Error>> find_patterns(void* module, std::span<const std::string_view> patterns) {
     using namespace detail;
     std::vector<std::expected<void*, Error>> results(patterns.size(), fail(Error::InvalidArgument));
@@ -1770,6 +1787,7 @@ const char* to_string(Error error) noexcept {
     case Error::Unsupported: return "this CPU, OS or process does not support that hook";
     case Error::PatternNotFound: return "no code matches the pattern";
     case Error::PatternAmbiguous: return "more than one place matches the pattern";
+    case Error::PatternTooWeak: return "the pattern contains too few fixed bytes";
     case Error::ModuleNotLoaded: return "the DLL is not loaded";
     case Error::ExportNotFound: return "the DLL does not export that function";
     case Error::NoReference: return "the instruction does not refer to a readable address";
