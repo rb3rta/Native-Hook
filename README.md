@@ -109,20 +109,57 @@ native::uninstall_crash_handler();
 
 Both features are optional and remain inactive until explicitly enabled.
 
+## Recommended API
+
+The original `prepare_*` functions remain available. For new code, the following helpers provide
+clearer intent:
+
+```cpp
+auto hook = native::make_inline_hook(target, detour);
+if (!hook) {
+    puts(native::to_string(hook.error()));
+    return;
+}
+
+auto group = native::make_group(first_hook, second_hook);
+if (auto enabled = group.enable(); !enabled) {
+    puts(native::to_string(enabled.error()));
+}
+```
+
+`HookGroup` is non-owning. It rolls back hooks it enabled when one member fails, and it supports the
+same `enable()`/`disable()` lifecycle as individual hooks.
+
 ## Stronger pattern validation
 
 `find_pattern` retains its original behavior. For safer versioned signatures, validate the pattern
 before scanning and require a minimum number of fixed bytes:
 
 ```cpp
-auto checked = native::find_pattern_checked(module, "48 8B ?? ?? 89 5C 24", 4);
+auto pattern = native::Pattern::compile("48 8B ?? ?? 89 5C 24", 4);
+if (!pattern) {
+    puts(native::to_string(pattern.error()));
+    return;
+}
+
+auto checked = pattern->scan(module);
 if (!checked) {
     puts(native::to_string(checked.error()));
 }
 ```
 
 `validate_pattern` reports the total byte count, fixed-byte count, and wildcard count without touching
-process memory. This helps reject malformed or overly generic signatures early.
+process memory. `Pattern::compile` stores a validated signature for reuse across scans. This helps
+reject malformed or overly generic signatures early.
+
+## API design notes
+
+- Hooks are move-only and disable themselves during destruction.
+- `original` is typed as the same function pointer as the target.
+- `std::expected` is used for recoverable setup and lifecycle errors.
+- `HookGroup` provides rollback when enabling a set of hooks.
+- `api_version` is exposed for consumers that need a compatibility check.
+- The older `prepare_*`, `hook`, `enable_all`, and `disable_all` APIs remain supported.
 
 ## Hooks by name
 
