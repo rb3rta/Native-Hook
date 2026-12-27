@@ -1,15 +1,20 @@
 #pragma once
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <ranges>
 #include <span>
+#include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace native {
+
+inline constexpr std::uint32_t api_version = 1;
 
 enum class Error {
     InvalidArgument,      // null pointer, empty hook, or a function hooked to itself
@@ -61,6 +66,28 @@ struct PatternInfo {
     std::size_t byte_count;
     std::size_t fixed_byte_count;
     std::size_t wildcard_count;
+};
+
+// A reusable, validated pattern. Compile it once when scanning several modules.
+class Pattern {
+public:
+    Pattern(Pattern&&) noexcept = default;
+    Pattern& operator=(Pattern&&) noexcept = default;
+    Pattern(const Pattern&) = default;
+    Pattern& operator=(const Pattern&) = default;
+
+    static std::expected<Pattern, Error> compile(std::string_view pattern,
+                                                 std::size_t minimum_fixed_bytes = 4);
+
+    std::expected<void*, Error> scan(void* module) const;
+    const PatternInfo& info() const noexcept { return info_; }
+    std::string_view text() const noexcept { return text_; }
+
+private:
+    Pattern(std::string text, PatternInfo info) : text_(std::move(text)), info_(info) {}
+
+    std::string text_;
+    PatternInfo info_{};
 };
 
 // Validates a pattern without scanning. The minimum fixed-byte count is an opt-in safety check.
@@ -390,6 +417,60 @@ std::expected<void, Error> enable_all(Hooks& hooks) { return set_range(true, hoo
 template <std::ranges::input_range Hooks>
 std::expected<void, Error> disable_all(Hooks& hooks) { return set_range(false, hooks); }
 
+// A non-owning group of hooks. Hooks should be disabled when the group is created.
+// If activation fails, hooks enabled by the group are rolled back.
+template <class... Hooks>
+    requires((requires(Hooks& hook) {
+        hook.enable();
+        hook.disable();
+    }) && ...)
+class HookGroup {
+public:
+    explicit HookGroup(Hooks&... hooks) : hooks_(&hooks...) {}
+
+    std::expected<void, Error> enable() {
+        bool failed = false;
+        std::expected<void, Error> first_error{};
+        auto enable_one = [&](auto* hook) {
+            if (failed) return;
+            if (auto result = hook->enable(); !result) {
+                first_error = std::unexpected(result.error());
+                failed = true;
+            }
+        };
+        std::apply([&](auto*... hook) { (enable_one(hook), ...); }, hooks_);
+        if (failed) {
+            std::apply([](auto*... hook) { (void)(hook->disable(), ...); }, hooks_);
+            return first_error;
+        }
+        return {};
+    }
+
+    std::expected<void, Error> disable() {
+        std::expected<void, Error> first_error{};
+        bool failed = false;
+        auto disable_one = [&](auto* hook) {
+            if (auto result = hook->disable(); !result && !failed) {
+                first_error = std::unexpected(result.error());
+                failed = true;
+            }
+        };
+        std::apply([&](auto*... hook) { (disable_one(hook), ...); }, hooks_);
+        return first_error;
+    }
+
+private:
+    std::tuple<Hooks*...> hooks_;
+};
+
+template <class... Hooks>
+HookGroup(Hooks&...) -> HookGroup<Hooks...>;
+
+template <class... Hooks>
+HookGroup<Hooks...> make_group(Hooks&... hooks) {
+    return HookGroup<Hooks...>(hooks...);
+}
+
 // prepare() + enable().
 template <FunctionPointer Fn>
 [[nodiscard]] std::expected<Hook<Fn>, Error> hook(Fn target, std::type_identity_t<Fn> detour) {
@@ -397,6 +478,12 @@ template <FunctionPointer Fn>
     if (result)
         if (auto on = result->enable(); !on) return std::unexpected(on.error());
     return result;
+}
+
+// Recommended explicit name for one-step inline hooks.
+template <FunctionPointer Fn>
+[[nodiscard]] auto make_inline_hook(Fn target, std::type_identity_t<Fn> detour) {
+    return hook(target, detour);
 }
 
 }  // namespace native
